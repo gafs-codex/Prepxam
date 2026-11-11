@@ -5,6 +5,8 @@ import { supabase } from "@/lib/supabase";
 import { toast } from "sonner"
 import { safe, notifyError } from "@/lib/net";
 import { isNetworkError } from "@/lib/rpc";
+import ImagePicker from "@/components/ImagePicker";
+import { uploadQuestionImage, removeFile } from "@/lib/questionImage";
 import Toggle from "@/components/ui/Toggle";
 
 const QuestionTypes = ["Multiple choice", "True or false", "Fill in the gap"];
@@ -26,6 +28,8 @@ export default function CreateQuestionForm({ onQuestionCreated, onCancel, locked
     const sectionMissing = useOptions ? !allowObjective : !allowTheory;
     const [marks, setMarks] = useState("5");
     const [modelAnswer, setModelAnswer] = useState("");
+    const [image, setImage] = useState({ blob: null, remove: false });
+    const [imageAlt, setImageAlt] = useState("");
 
     // the exam's sections can force one kind
     // const optionsLocked = !allowObjective || !allowTheory;
@@ -79,6 +83,8 @@ export default function CreateQuestionForm({ onQuestionCreated, onCancel, locked
         e.preventDefault();
         if (submitting) return;
 
+        if (imagePath && !isNetworkError(error)) removeFile(imagePath);
+
         if (sectionMissing) {
             toast.error(`Turn on ${useOptions ? "Section A" : "Section B"} for this exam first`);
             return;
@@ -120,6 +126,20 @@ export default function CreateQuestionForm({ onQuestionCreated, onCancel, locked
             return;
         }
 
+
+        let imagePath = null;
+        if (image.blob) {
+            const up = await uploadQuestionImage(image.blob, session.user.id);
+            if (up.error) {
+                setSubmitting(false);
+                if (isNetworkError(up.error)) toast.error("Couldn't upload the picture. Check your connection and try again.");
+                else notifyError(up.error, "Could not upload the picture");
+                return;
+            }
+            imagePath = up.path;
+        }
+
+
         const { data, error } = await safe(
             supabase
                 .from("questions")
@@ -134,6 +154,8 @@ export default function CreateQuestionForm({ onQuestionCreated, onCancel, locked
                     model_answer: useOptions ? null : (modelAnswer.trim() || null),
                     explanation: explanation,
                     created_by: session.user.id,
+                    image_path: imagePath,
+                    image_alt: imagePath ? (imageAlt.trim() || null) : null,
                 })
                 .select()
                 .single(),
@@ -159,6 +181,8 @@ export default function CreateQuestionForm({ onQuestionCreated, onCancel, locked
         setExplanation("");
         setMarks("5");
         setModelAnswer("");
+        setImage({ blob: null, remove: false });
+        setImageAlt("");
     }
 
     const lockedBoxClass =
@@ -176,6 +200,8 @@ export default function CreateQuestionForm({ onQuestionCreated, onCancel, locked
                             onChange={(e) => setQuestionText(e.target.value)}
                             className="flex min-h-[60px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-sm placeholder:text-muted md:text-sm outline-none"></textarea>
                     </div>
+
+                    <ImagePicker value={image} onChange={setImage} alt={imageAlt} onAltChange={setImageAlt} />
 
                     <Toggle
                         checked={useOptions}

@@ -9,6 +9,8 @@ import Spinner, { PageLoader } from "@/components/ui/Spinner"
 import ErrorState from "@/components/ui/ErrorState"
 import { withTimeout, friendlyMessage, ensure } from "@/lib/net"
 import { callRpc, isNetworkError, isClosedError } from "@/lib/rpc"
+import QuestionImage from "@/components/QuestionImage"
+import { preloadQuestionImages } from "@/lib/questionImage"
 import {
     AlertDialog,
     AlertDialogAction,
@@ -296,6 +298,7 @@ export default function TakeExam() {
         }
 
         setAttempt(data);
+        preloadQuestionImages(data.questions.map((q) => q.image_path));
         setAnswers(savedAnswers);
         setFlags(savedFlags);
         syncQueueState();
@@ -567,6 +570,8 @@ export default function TakeExam() {
                             {flags[question.id] ? "Flagged" : "Flag"}
                         </button>
                     </div>
+
+                    <QuestionImage key={question.id} path={question.image_path} alt={question.image_alt ?? ""} />
 
                     <div className="mt-6 space-y-3">
                         {question.options.map((opt, i) => {

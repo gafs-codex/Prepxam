@@ -8,6 +8,7 @@ import ErrorState from "@/components/ui/ErrorState"
 import Toggle from "@/components/ui/Toggle"
 import { useLoader } from "@/lib/useLoader"
 import { ensure } from "@/lib/net"
+import QuestionImage from "@/components/QuestionImage"
 
 const STORE = "prepxam:paper-settings"
 const inputClass = "h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm outline-none"
@@ -197,6 +198,8 @@ export default function ExamPaper({ examId, backHref }) {
                                     <li key={q.id} className="paper-q text-sm">
                                         <p className="whitespace-pre-line"><span className="mr-2">{i + 1}.</span>{q.question_text}</p>
 
+                                        <div className="ml-6"><QuestionImage path={q.image_path} alt={q.image_alt ?? ""} className="max-h-60" /></div>
+
                                         {showOptions ? (
                                             <div className={`ml-6 mt-1 grid gap-x-8 gap-y-0.5 ${compact ? "grid-cols-2" : "grid-cols-1"}`}>
                                                 {opts.map((opt, k) => {
@@ -234,6 +237,8 @@ export default function ExamPaper({ examId, backHref }) {
                                         </span>
                                     )}
                                     <p className="whitespace-pre-line"><span className="mr-2">{i + 1}.</span>{q.question_text}</p>
+
+                                    <div className="ml-6"><QuestionImage path={q.image_path} alt={q.image_alt ?? ""} className="max-h-60" /></div>
                                     {Array.from({ length: lines }, (_, k) => (
                                         <div key={k} className="mt-6 border-b border-black/60" />
                                     ))}

@@ -10,6 +10,9 @@ import ErrorState from "@/components/ui/ErrorState"
 import { useLoader } from "@/lib/useLoader"
 import { ensure, safe, notifyError } from "@/lib/net"
 import { toast } from "sonner"
+import QuestionImage from "@/components/QuestionImage"
+import { removeIfUnused } from "@/lib/questionImage"
+
 import {
     AlertDialog,
     AlertDialogAction,
@@ -58,6 +61,9 @@ export default function QuestionBank() {
     const lockedIds = data?.lockedIds ?? [];
 
     async function handleDelete(id) {
+
+        const target = questions.find((x) => x.id === id);
+
         const { data: outcome, error: removeError } = await safe(
             supabase.rpc("remove_question", { p_id: id }),
             20000
@@ -73,6 +79,7 @@ export default function QuestionBank() {
                 ? "Removed from your bank. Exams that use it keep it."
                 : "Question has been deleted"
         );
+        if (outcome === "deleted") removeIfUnused(target?.image_path);
     }
 
     async function duplicate(q) {
@@ -174,6 +181,9 @@ export default function QuestionBank() {
                                         <span className="rounded-full border px-2 py-0.5 text-xs text-muted">
                                             {q.question_type}
                                         </span>
+
+                                        {q.image_path && <span className="rounded-full border px-2 py-0.5 text-xs text-muted">Picture</span>}
+
                                         {locked && (
                                             <span
                                                 title="Used in a pending or approved exam, or already answered by students"

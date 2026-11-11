@@ -8,6 +8,9 @@ import { PageLoader } from "@/components/ui/Spinner"
 import ErrorState from "@/components/ui/ErrorState"
 import { useLoader } from "@/lib/useLoader";
 import { ensure, safe, notifyError } from "@/lib/net";
+import ImagePicker from "@/components/ImagePicker";
+import { uploadQuestionImage, removeFile, removeIfUnused } from "@/lib/questionImage";
+import { isNetworkError } from "@/lib/rpc";
 
 const inputDisabled = "disabled:opacity-60 disabled:cursor-not-allowed";
 
@@ -23,6 +26,8 @@ export default function EditQuestion() {
     const [marks, setMarks] = useState("5");
     const [modelAnswer, setModelAnswer] = useState("");
     const [inUse, setInUse] = useState(false);
+    const [image, setImage] = useState({ blob: null, remove: false });
+    const [imageAlt, setImageAlt] = useState("");
 
     const { data, error, loading, reload } = useLoader(async () => {
         const [questionRes, lockedRes] = await Promise.all([
@@ -50,9 +55,11 @@ export default function EditQuestion() {
         setMarks(String(q.marks ?? 5));
         setModelAnswer(q.model_answer ?? "");
         setInUse(data.locked);
+        setImageAlt(q.image_alt ?? "");
     }, [data]);
 
     const isTheory = data?.question?.question_type === "Theory";
+    const existingPath = data?.question?.image_path ?? null;
 
     function updateOption(index, value) {
         setOptions((prev) => {
@@ -92,6 +99,30 @@ export default function EditQuestion() {
         }
 
         setSaving(true);
+
+        let newPath = existingPath;
+        let uploaded = null;
+        if (image.blob) {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session) {
+                setSaving(false);
+                toast.error("Your session has expired. Please log in again.");
+                return;
+            }
+            const up = await uploadQuestionImage(image.blob, session.user.id);
+            if (up.error) {
+                setSaving(false);
+                if (isNetworkError(up.error)) toast.error("Couldn't upload the picture. Check your connection and try again.");
+                else notifyError(up.error, "Could not upload the picture");
+                return;
+            }
+            newPath = up.path;
+            uploaded = up.path;
+        } else if (image.remove) {
+            newPath = null;
+        }
+        changes = { ...changes, image_path: newPath, image_alt: newPath ? (imageAlt.trim() || null) : null };
+
         const { data: saved, error: saveError } = await safe(
             supabase.rpc("save_question_edit", { p_id: id, p_changes: changes }),
             20000
@@ -99,9 +130,11 @@ export default function EditQuestion() {
         setSaving(false);
 
         if (saveError) {
+            if (uploaded && !isNetworkError(saveError)) removeFile(uploaded);
             notifyError(saveError, "Failed to save");
             return;
         }
+        if (existingPath && existingPath !== newPath) removeIfUnused(existingPath);
 
         toast.success(
             saved?.forked
@@ -147,6 +180,7 @@ export default function EditQuestion() {
                             className={`flex min-h-[60px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-sm outline-none ${inputDisabled}`}
                         />
                     </div>
+                    <ImagePicker existingPath={existingPath} value={image} onChange={setImage} alt={imageAlt} onAltChange={setImageAlt} />
 
                     {isTheory ? (
                         <div className="grid gap-4 sm:grid-cols-[8rem_1fr]">

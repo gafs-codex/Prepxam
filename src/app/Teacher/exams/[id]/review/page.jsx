@@ -13,6 +13,7 @@ import { PageLoader } from "@/components/ui/Spinner"
 import ErrorState from "@/components/ui/ErrorState"
 import { useLoader } from "@/lib/useLoader"
 import { ensure, safe, notifyError } from "@/lib/net"
+import QuestionImage from "@/components/QuestionImage"
 
 const STATUS_LABEL = { draft: "Draft", pending: "Pending approval", approved: "Published", rejected: "Rejected" };
 const actionBtn = "inline-flex h-9 items-center gap-2 rounded-md border border-input bg-background px-3 text-sm font-medium shadow-sm cursor-pointer hover:bg-accent disabled:opacity-60";
@@ -279,6 +280,8 @@ export default function ReviewExam() {
                                 <span className="text-sm text-muted">{index + 1}.</span>
                                 <div className="flex-1">
                                     <p className="font-medium">{q.question_text}</p>
+                                    <QuestionImage path={q.image_path} alt={q.image_alt ?? ""} className="max-h-48" />
+
                                     {q.question_type === "Theory" ? (
                                         <p className="mt-2 text-sm text-muted">
                                             Theory · {q.marks} mark{q.marks === 1 ? "" : "s"}{q.model_answer ? ` · Guide: ${q.model_answer}` : ""}

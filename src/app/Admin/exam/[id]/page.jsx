@@ -13,6 +13,7 @@ import { ensure, safe, notifyError } from "@/lib/net"
 import ExamAccessPanel from "@/components/ExamAccessPanel"
 import SupervisedPanel from "@/components/SupervisedPanel"
 import { MoveLeft } from "lucide-react"
+import QuestionImage from "@/components/QuestionImage"
 
 
 
@@ -131,6 +132,7 @@ export default function AdminExamDetail() {
                 {questions.map((q, index) => (
                     <div key={q.id} className="rounded-lg border border-border bg-card p-4">
                         <p className="font-medium">{index + 1}. {q.question_text}</p>
+                        <QuestionImage path={q.image_path} alt={q.image_alt ?? ""} className="max-h-48" />
                         <ul className="mt-2 space-y-1 text-sm">
                             {(q.options ?? []).map((opt, i) => (
                                 <li key={i} className={i === q.correct_index ? "font-medium text-green-600" : "text-muted"}>
