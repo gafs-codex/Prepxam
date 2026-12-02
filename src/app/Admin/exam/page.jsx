@@ -27,6 +27,7 @@ export default function AdminExams() {
     const [editDuration, setEditDuration] = useState("");
 
     const { data, setData, error, loading, reload } = useLoader(async () => {
+        const { data: { session } } = await supabase.auth.getSession();
         const { data: examRows } = ensure(
             await supabase
                 .from("exams")
@@ -45,11 +46,12 @@ export default function AdminExams() {
             teachers = Object.fromEntries((profiles ?? []).map((p) => [p.id, p.full_name]));
         }
 
-        return { exams: list, teachers };
+        return { exams: list, teachers, userId: session?.user?.id ?? null };
     }, []);
 
     const exams = data?.exams ?? [];
     const teachers = data?.teachers ?? {};
+    const myId = data?.userId; F
 
     function startEdit(exam) {
         setEditingId(exam.id);
@@ -111,9 +113,15 @@ export default function AdminExams() {
                     <h1 className="text-2xl font-semibold tracking-tight">All exams</h1>
                     <p className="mt-1 text-sm text-muted">{exams.length} exams in total</p>
                 </div>
-                <Link href="/Admin/questions/import" className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-white">
-                    Import questions
-                </Link>
+
+                <div className="flex flex-wrap items-center gap-2">
+                    <Link href="/Admin/questions/import" className="inline-flex h-9 items-center rounded-md border border-input bg-background px-4 text-sm font-medium shadow-sm hover:bg-accent">
+                        Import questions
+                    </Link>
+                    <Link href="/Admin/exam/create" className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-white">
+                        New exam
+                    </Link>
+                </div>
 
 
             </div>
@@ -217,6 +225,10 @@ export default function AdminExams() {
                                                 <Link href={`/Admin/exam/${exam.id}`} className={outlineBtn}>
                                                     {exam.status === "approved" ? "View" : "Review"}
                                                 </Link>
+
+                                                {exam.created_by === myId && (exam.status === "draft" || exam.status === "rejected") && (
+                                                    <Link href={`/Admin/exam/${exam.id}/build`} className={outlineBtn}>Build</Link>
+                                                )}
 
                                                 {exam.status === "approved" && (
                                                     <Link href={`/Admin/exam/${exam.id}/live`} className={outlineBtn}>Live</Link>

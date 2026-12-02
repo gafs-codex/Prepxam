@@ -11,13 +11,15 @@ import ErrorState from "@/components/ui/ErrorState"
 import { useLoader } from "@/lib/useLoader"
 import { ensure, safe, notifyError } from "@/lib/net"
 import { EXAM_TYPES } from "@/lib/questionRules"
+import { SUBJECTS } from "@/data/subjects"
 
 const inputClass = "flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm outline-none md:text-sm"
 const labelClass = "text-sm font-medium leading-none"
 const lockedBox = "flex h-9 w-full items-center rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm text-muted cursor-not-allowed"
 const whole = (v) => { const n = Number(v); return Number.isInteger(n) ? n : NaN }
 
-export default function ExamForm({ examId = null }) {
+export default function ExamForm({ examId = null, mode = "teacher" }) {
+    const admin = mode === "admin";
     const router = useRouter();
     const editing = Boolean(examId);
 
@@ -33,11 +35,15 @@ export default function ExamForm({ examId = null }) {
     const [saving, setSaving] = useState(false);
 
     const { data, error, loading, reload } = useLoader(async () => {
-        const { data: profile } = ensure(await supabase.rpc("get_my_profile"));
+        let subjectList = SUBJECTS;
+        if (!admin) {
+            const { data: profile } = ensure(await supabase.rpc("get_my_profile"));
+            subjectList = profile?.subjects ?? [];
+        }
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) throw new Error("Your session has expired. Please log in again.");
 
-        const base = { subjects: profile?.subjects ?? [], userId: session.user.id, exam: null, kinds: { objective: 0, theory: 0 } };
+        const base = { subjects: subjectList, userId: session.user.id, exam: null, kinds: { objective: 0, theory: 0 } };
         if (!examId) return base;
 
         const examRes = ensure(await supabase.from("exams").select("*").eq("id", examId).maybeSingle());
@@ -78,13 +84,19 @@ export default function ExamForm({ examId = null }) {
     if (loading) return <PageLoader />;
     if (error) return <ErrorState message={error} onRetry={reload} />;
 
-    const cancelHref = editing ? `/Teacher/exams/${examId}/review` : "/Teacher/exams";
-
+    const home = admin ? "/Admin/exam" : "/Teacher/exams";
+    const overview = (exId) => (admin ? `/Admin/exam/${exId}/build` : `/Teacher/exams/${exId}/review`);
+    const cancelHref = editing ? overview(examId) : home;
     if (editing && !data.exam) {
         return (
             <main className="mx-auto max-w-2xl px-4 py-12 text-center">
                 <p>This exam doesn't exist or isn't yours.</p>
-                <Link href="/Teacher/exams" className="mt-4 inline-block text-primary hover:underline">Back to my exams</Link>
+                <Link
+                    href={home}
+                    className="mt-4 inline-block text-primary hover:underline"
+                >
+                    Back to my exams
+                </Link>
             </main>
         );
     }
@@ -144,7 +156,7 @@ export default function ExamForm({ examId = null }) {
                 return;
             }
             toast.success("Exam details saved");
-            router.push(`/Teacher/exams/${examId}/review`);
+            router.push(overview(examId));
             return;
         }
 
@@ -154,7 +166,7 @@ export default function ExamForm({ examId = null }) {
         );
         setSaving(false);
         if (createError) { notifyError(createError, "Could not create the exam"); return; }
-        router.push(`/Teacher/exams/${created.id}`);
+        router.push(admin ? `/Admin/exam/${created.id}/build` : `/Teacher/exams/${created.id}`);
     }
 
     return (

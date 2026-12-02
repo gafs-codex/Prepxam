@@ -7,7 +7,7 @@ import ErrorState from "@/components/ui/ErrorState"
 import { friendlyMessage, withTimeout } from "@/lib/net"
 import { auditAction, auditOn, auditDetail } from "@/components/AuditEventText"
 
-const PAGE_SIZE = 25;
+const PAGE_SIZE = 15;
 
 const FILTERS = [
     { key: "all", label: "All", prefix: null },
