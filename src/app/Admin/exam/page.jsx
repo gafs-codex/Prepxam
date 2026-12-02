@@ -218,6 +218,10 @@ export default function AdminExams() {
                                                     {exam.status === "approved" ? "View" : "Review"}
                                                 </Link>
 
+                                                {exam.status === "approved" && (
+                                                    <Link href={`/Admin/exam/${exam.id}/live`} className={outlineBtn}>Live</Link>
+                                                )}
+
                                                 <Link
                                                     href={`/Admin/exam/${exam.id}/print`}
                                                     className="inline-flex h-9 items-center gap-2 rounded-md border border-input bg-background px-3 text-sm font-medium shadow-sm cursor-pointer hover:bg-accent"

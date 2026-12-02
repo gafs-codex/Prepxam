@@ -21,6 +21,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { useExamHeartbeat } from "@/lib/useExamHeartbeat"
 
 function formatTime(total) {
     const m = Math.floor(total / 60);
@@ -192,6 +193,7 @@ export default function TakeExam() {
 
         let delay = 2000;
         for (; ;) {
+            supabase.rpc("attempt_heartbeat", { p_exam: id, p_ended: true });
             if (unmountedRef.current) return;
 
             const flushed = await flushQueue();
@@ -425,6 +427,8 @@ export default function TakeExam() {
         return () => clearInterval(timer);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [phase, attempt]);
+
+    useExamHeartbeat(id, phase === "taking")
 
     // ---------- screens ----------
 
