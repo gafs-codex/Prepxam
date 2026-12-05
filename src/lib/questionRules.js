@@ -1,7 +1,10 @@
 import { SUBJECTS } from "@/data/subjects"
 
 export const QUESTION_TYPES = ["Multiple choice", "True or false", "Fill in the gap"]
-export const EXAM_TYPES = ["Internal test", "WAEC", "NECO", "JAMB", "GCE"]
+
+import { matchExamType } from "@/lib/examTypes"
+export { EXAM_TYPES }
+
 export const MAX_QUESTIONS_PER_FILE = 500
 
 export const clean = (value) => String(value ?? "").replace(/\s+/g, " ").trim()
@@ -73,7 +76,7 @@ export function normalizeQuestion(raw, defaults) {
     if (!subject) return { ok: false, problem: `Unknown subject: ${subjectGiven || "none chosen"}` }
 
     const examGiven = clean(raw.examType) || clean(defaults.examType)
-    const examType = findIgnoringCase(EXAM_TYPES, examGiven)
+    const examType = matchExamType(examGiven)
     if (!examType) return { ok: false, problem: `Unknown exam type: ${examGiven || "none chosen"}` }
 
     // a gap in the middle would shift the letters, so it's rejected

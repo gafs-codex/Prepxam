@@ -8,15 +8,15 @@ import { isNetworkError } from "@/lib/rpc";
 import ImagePicker from "@/components/ImagePicker";
 import { uploadQuestionImage, removeFile } from "@/lib/questionImage";
 import Toggle from "@/components/ui/Toggle";
+import { TEACHER_EXAM_TYPES } from "@/lib/examTypes";
 
 const QuestionTypes = ["Multiple choice", "True or false", "Fill in the gap"];
-const ExamTypes = ["Internal test", "WAEC", "NECO", "JAMB", "GCE"]
 
 export default function CreateQuestionForm({ onQuestionCreated, onCancel, lockedSubject, lockedExamType, submitLabel = "Save question", allowObjective = true, allowTheory = true, onEnableSection }) {
 
     const [subjects, setSubjects] = useState([]);
     const [subjectState, setSubjectState] = useState("");
-    const [examTypeState, setExamTypeState] = useState("Internal test");
+    const [examTypeState, setExamTypeState] = useState(TEACHER_EXAM_TYPES[0])
     const [questionType, setQuestionType] = useState("Multiple choice");
     const [questionText, setQuestionText] = useState("");
     const [options, setOptions] = useState(["", "", "", ""]);
@@ -247,7 +247,7 @@ export default function CreateQuestionForm({ onQuestionCreated, onCancel, locked
                             {lockedExamType ? (
                                 <div className={lockedBoxClass}>{lockedExamType}</div>
                             ) : (
-                                <FilterDropdown options={ExamTypes} value={examType} onChange={setExamTypeState} />
+                                <FilterDropdown options={TEACHER_EXAM_TYPES} value={examType} onChange={setExamTypeState} />
                             )}
                         </div>
 

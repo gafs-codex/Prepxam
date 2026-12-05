@@ -10,6 +10,7 @@ import { PageLoader } from "@/components/ui/Spinner"
 import ErrorState from "@/components/ui/ErrorState"
 import { readQuestionsFile } from "@/lib/questionParsers"
 import { normalizeQuestion, questionKey, EXAM_TYPES, MAX_QUESTIONS_PER_FILE } from "@/lib/questionRules"
+import { TEACHER_EXAM_TYPES, ADMIN_EXAM_TYPES } from "@/lib/examTypes"
 
 const BATCH = 100
 const MAX_FILE_BYTES = 5 * 1024 * 1024
@@ -50,7 +51,7 @@ export default function QuestionImport({ backHref, backLabel }) {
 
     const [ownerId, setOwnerId] = useState("")
     const [subject, setSubject] = useState("")
-    const [examType, setExamType] = useState("Internal test")
+    const [examType, setExamType] = useState(TEACHER_EXAM_TYPES[0])
     const [fileName, setFileName] = useState("")
     const [items, setItems] = useState([])
     const [fileError, setFileError] = useState(null)
@@ -69,10 +70,21 @@ export default function QuestionImport({ backHref, backLabel }) {
     }, [ctx])
 
     const owner = ctx?.owners.find((o) => o.id === ownerId) ?? null
+    const typeOptions = owner?.kind === "admin" ? ADMIN_EXAM_TYPES : TEACHER_EXAM_TYPES
 
     // start on the owner's first subject
     useEffect(() => {
         if (owner && !owner.subjects.includes(subject)) setSubject(owner.subjects[0] ?? "")
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [owner])
+
+    // the admin starts on the school bank, and the exam type follows who owns the questions
+    useEffect(() => {
+        if (ctx?.isAdmin && !ownerId) setOwnerId(ctx.owners.find((o) => o.kind === "admin")?.id ?? "")
+    }, [ctx, ownerId])
+
+    useEffect(() => {
+        if (!typeOptions.includes(examType)) setExamType(typeOptions[0])
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [owner])
 
@@ -84,6 +96,16 @@ export default function QuestionImport({ backHref, backLabel }) {
             if (!res.ok) return { ...item, ok: false, problem: res.problem }
 
             const q = res.question
+
+            const okTypes = owner?.kind === "admin" ? ADMIN_EXAM_TYPES : [...TEACHER_EXAM_TYPES, "Internal test"]
+            if (!okTypes.includes(q.exam_type)) {
+                return {
+                    ...item, ok: false, problem: owner?.kind === "admin"
+                        ? `${q.exam_type} questions belong in a teacher's bank. The school bank is for JAMB, WAEC, NECO and GCE.`
+                        : `${q.exam_type} papers are set by the school admin`
+                }
+            }
+
             if (!owner?.subjects.includes(q.subject)) {
                 return { ...item, ok: false, problem: `${owner?.name ?? "This teacher"} doesn't teach ${q.subject}` }
             }
@@ -190,9 +212,9 @@ export default function QuestionImport({ backHref, backLabel }) {
                 <div className="mt-4 grid gap-4 sm:grid-cols-3">
                     {ctx.isAdmin && (
                         <div className="space-y-2">
-                            <label htmlFor="owner" className="text-sm font-medium">Teacher</label>
+                            <label htmlFor="owner" className="text-sm font-medium">{ctx.isAdmin ? "Save into" : "Teacher"}</label>
                             <select id="owner" value={ownerId} onChange={(e) => setOwnerId(e.target.value)} className={selectClass}>
-                                <option value="">Choose a teacher</option>
+                                <option value="">Choose where</option>
                                 {ctx.owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
                             </select>
                         </div>
@@ -206,7 +228,7 @@ export default function QuestionImport({ backHref, backLabel }) {
                     <div className="space-y-2">
                         <label htmlFor="examType" className="text-sm font-medium">Exam type</label>
                         <select id="examType" value={examType} onChange={(e) => setExamType(e.target.value)} className={selectClass}>
-                            {EXAM_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                            {typeOptions.map((t) => <option key={t} value={t}>{t}</option>)}
                         </select>
                     </div>
                 </div>

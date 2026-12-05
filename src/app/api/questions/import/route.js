@@ -1,5 +1,7 @@
 import { requireImporter, writeAudit, reply } from "@/lib/serverAuth"
 import { normalizeQuestion, questionKey } from "@/lib/questionRules"
+import { SUBJECTS } from "@/data/subjects"
+import { TEACHER_EXAM_TYPES, ADMIN_EXAM_TYPES, LEGACY_EXAM_TYPES } from "@/lib/examTypes"
 
 export const maxDuration = 60
 
@@ -41,41 +43,54 @@ export async function POST(request) {
     try {
         // who can receive questions, and what they teach
         if (body.action === "context") {
-            let owners
+            let teachers;
             if (isAdmin) {
                 const { data, error } = await service
                     .from("profiles").select("id, full_name, email")
                     .eq("role", "teacher").eq("status", "approved").eq("disabled", false)
                     .order("full_name")
                 if (error) throw error
-                owners = data ?? []
+                teachers = data ?? []
             } else {
                 const { data, error } = await service
                     .from("profiles").select("id, full_name, email").eq("id", user.id).single()
                 if (error) throw error
-                owners = [data]
+                teachers = [data]
             }
 
-            const subjects = await subjectsOf(service, owners.map((o) => o.id))
+            const subjects = await subjectsOf(service, teachers.map((t) => t.id))
+            const list = teachers.map((t) => ({
+                id: t.id,
+                name: t.full_name ?? t.email ?? "Teacher",
+                subjects: subjects[t.id] ?? [],
+                kind: "teacher",
+            }))
+
             return reply({
                 isAdmin,
-                owners: owners.map((o) => ({
-                    id: o.id,
-                    name: o.full_name ?? o.email ?? "Teacher",
-                    subjects: subjects[o.id] ?? [],
-                })),
+                owners: isAdmin
+                    ? [{ id: user.id, name: "Me (school question bank)", subjects: SUBJECTS, kind: "admin" }, ...list]
+                    : list,
             })
         }
 
         if (body.action === "import") {
+            // an admin chooses where the questions go. A teacher can only import for themselves
             const ownerId = isAdmin ? String(body.ownerId ?? "") : user.id
-            if (!uuid.test(ownerId)) return reply({ error: "Choose a teacher first." }, 400)
+            if (!uuid.test(ownerId)) return reply({ error: "Choose where the questions should go first." }, 400)
 
-            const { data: owner } = await service
-                .from("profiles").select("id, full_name, email, role, status, disabled")
-                .eq("id", ownerId).maybeSingle()
-            if (!owner || owner.role !== "teacher" || owner.status !== "approved" || owner.disabled) {
-                return reply({ error: "That teacher can't receive questions." }, 400)
+            const ownerIsMe = isAdmin && ownerId === user.id
+            let owner
+            if (ownerIsMe) {
+                owner = { id: user.id, full_name: "the school", email: null }
+            } else {
+                const { data } = await service
+                    .from("profiles").select("id, full_name, email, role, status, disabled")
+                    .eq("id", ownerId).maybeSingle()
+                if (!data || data.role !== "teacher" || data.status !== "approved" || data.disabled) {
+                    return reply({ error: "That teacher can't receive questions." }, 400)
+                }
+                owner = data
             }
 
             const incoming = Array.isArray(body.questions) ? body.questions : []
@@ -84,7 +99,8 @@ export async function POST(request) {
                 return reply({ error: `Send at most ${MAX_PER_REQUEST} questions at a time.` }, 400)
             }
 
-            const allowed = (await subjectsOf(service, [ownerId]))[ownerId] ?? []
+            const allowed = ownerIsMe ? SUBJECTS : ((await subjectsOf(service, [ownerId]))[ownerId] ?? [])
+            const allowedTypes = ownerIsMe ? ADMIN_EXAM_TYPES : [...TEACHER_EXAM_TYPES, ...LEGACY_EXAM_TYPES]
 
             // check every question again. Nothing from the browser is trusted
             const rows = []
@@ -104,6 +120,7 @@ export async function POST(request) {
                 }, {})
 
                 if (!result.ok) { invalid++; continue }
+                if (!allowedTypes.includes(result.question.exam_type)) { invalid++; continue }
                 if (!allowed.includes(result.question.subject)) { notTheirSubject++; continue }
 
                 const key = questionKey(result.question)

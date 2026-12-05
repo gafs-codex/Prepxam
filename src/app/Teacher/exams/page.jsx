@@ -33,10 +33,14 @@ export default function TeacherExam() {
     const [dialog, setDialog] = useState(null);
 
     const { data, setData, error, loading, reload } = useLoader(async () => {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) throw new Error("Your session has expired. Please log in again.");
+
         const { data } = ensure(
             await supabase
                 .from("exams")
                 .select("*, exam_questions(count)")
+                .eq("created_by", session.user.id)
                 .order("created_at", { ascending: false })
         );
         return data ?? [];

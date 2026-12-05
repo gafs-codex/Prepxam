@@ -98,6 +98,37 @@ export default function BuildExam() {
         toast.success(`${toAdd.length} question${toAdd.length === 1 ? "" : "s"} added`);
     }
 
+    async function generate() {
+        const need = target - questions.length;
+        if (need <= 0) { toast.error("The exam already has all its questions."); return; }
+
+        setWorking(true);
+        const res = await safe(
+            supabase.from("questions").select("*")
+                .eq("subject", exam.subject).eq("exam_type", exam.exam_type).eq("archived", false)
+                .limit(2000),
+            20000
+        );
+        setWorking(false);
+        if (res.error) { notifyError(res.error, "Couldn't read the question bank"); return; }
+
+        const have = new Set(questions.map((q) => q.id));
+        const kindOk = (q) => (q.question_type === "Theory" ? Boolean(exam.has_theory) : exam.has_objective !== false);
+        const pool = (res.data ?? []).filter((q) => !have.has(q.id) && kindOk(q));
+        if (pool.length === 0) {
+            toast.error(`No ${exam.exam_type} questions found for ${exam.subject}. Type or import some first.`);
+            return;
+        }
+
+        for (let i = pool.length - 1; i > 0; i--) {     // shuffle
+            const j = Math.floor(Math.random() * (i + 1));
+            [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+        const picked = pool.slice(0, need);
+        await addQuestions(picked);
+        if (picked.length < need) toast.message(`Only ${picked.length} matching questions were available.`);
+    }
+
     async function savePositions(list) {
         const results = await Promise.all(
             list.map((q, i) =>
@@ -249,6 +280,16 @@ export default function BuildExam() {
                 <div className="relative mt-3 h-2 w-full overflow-hidden rounded-full bg-primary/20">
                     <div className="h-full bg-primary transition-all" style={{ width: `${Math.min((questions.length / Math.max(target, 1)) * 100, 100)}%` }} />
                 </div>
+
+                <button
+                    type="button"
+                    onClick={generate}
+                    disabled={working || questions.length >= target}
+                    className={`${actionBtn} mt-3`}
+                >
+                    Fill the rest with random questions
+                </button>
+
                 {problems.length > 0 && (
                     <p className="mt-3 text-sm text-yellow-800">
                         To fix before publishing: {problems.slice(0, 3).join("; ")}{problems.length > 3 ? ` and ${problems.length - 3} more` : ""}.

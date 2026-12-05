@@ -10,7 +10,8 @@ import { PageLoader } from "@/components/ui/Spinner"
 import ErrorState from "@/components/ui/ErrorState"
 import { useLoader } from "@/lib/useLoader"
 import { ensure, safe, notifyError } from "@/lib/net"
-import { EXAM_TYPES } from "@/lib/questionRules"
+import { TEACHER_EXAM_TYPES, ADMIN_EXAM_TYPES } from "@/lib/examTypes"
+
 import { SUBJECTS } from "@/data/subjects"
 
 const inputClass = "flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm outline-none md:text-sm"
@@ -24,7 +25,7 @@ export default function ExamForm({ examId = null, mode = "teacher" }) {
     const editing = Boolean(examId);
 
     const [title, setTitle] = useState("");
-    const [examType, setExamType] = useState("Internal test");
+    const [examType, setExamType] = useState(admin ? ADMIN_EXAM_TYPES[0] : TEACHER_EXAM_TYPES[0]);
     const [subject, setSubject] = useState("");
     const [duration, setDuration] = useState("20");
     const [count, setCount] = useState("20");
@@ -113,6 +114,11 @@ export default function ExamForm({ examId = null, mode = "teacher" }) {
     const added = data.kinds.objective + data.kinds.theory;
     const subjectOptions = Array.from(new Set([...(data.exam ? [data.exam.subject] : []), ...data.subjects]));
 
+    const typeOptions = Array.from(new Set([
+        ...(data.exam ? [data.exam.exam_type] : []),
+        ...(admin ? ADMIN_EXAM_TYPES : TEACHER_EXAM_TYPES),
+    ]));
+
     async function handleSubmit(e) {
         e.preventDefault();
         if (saving) return;
@@ -186,7 +192,7 @@ export default function ExamForm({ examId = null, mode = "teacher" }) {
                 <div className="grid gap-4 sm:grid-cols-2">
                     <div className="flex flex-col gap-2">
                         <label className={labelClass}>Exam type</label>
-                        {added > 0 ? <div className={lockedBox}>{examType}</div> : <FilterDropdown options={EXAM_TYPES} value={examType} onChange={setExamType} />}
+                        {added > 0 ? <div className={lockedBox}>{examType}</div> : <FilterDropdown options={typeOptions} value={examType} onChange={setExamType} />}
                     </div>
                     <div className="flex flex-col gap-2">
                         <label className={labelClass}>Subject</label>
