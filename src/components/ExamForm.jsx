@@ -217,10 +217,10 @@ export default function ExamForm({ examId = null, mode = "teacher" }) {
                         <input id="count" type="number" min={1} max={300} value={count} onChange={(e) => setCount(e.target.value)} className={inputClass} />
                         {added > 0 && <p className="text-xs text-muted">{added} added so far</p>}
                     </div>
-                    <div className="space-y-2">
+                    {/* <div className="space-y-2">
                         <label htmlFor="pass" className={labelClass}>Pass mark (%)</label>
                         <input id="pass" type="number" min={1} max={100} value={passMark} onChange={(e) => setPassMark(e.target.value)} className={inputClass} />
-                    </div>
+                    </div> */}
                 </div>
 
                 <div className="space-y-3">

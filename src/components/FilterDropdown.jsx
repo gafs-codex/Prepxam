@@ -19,8 +19,10 @@ export default function FilterDropdown({ options, value, onChange }) {
                 </button>
             </DropdownMenuTrigger>
 
-            <DropdownMenuContent align="start" className="w-[var(--radix-dropdown-menu-trigger-width)]">
-                <DropdownMenuRadioGroup value={value} onValueChange={onChange}>
+            <DropdownMenuContent
+                align="start"
+                className="w-[var(--anchor-width,var(--radix-dropdown-menu-trigger-width))] min-w-[var(--anchor-width,var(--radix-dropdown-menu-trigger-width))]"
+            >                <DropdownMenuRadioGroup value={value} onValueChange={onChange}>
                     {options.map((option) => {
                         return <DropdownMenuRadioItem key={option} value={option}>
                             {option}
